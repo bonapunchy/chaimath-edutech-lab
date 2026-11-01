@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>이차부등식 과제 앱</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="lab.css">
+<script src="../assets/lab.js" defer></script>
+<script src="ineq.js" defer></script>
+<script src="lab.js" defer></script>
+</head>
+<body>
+<header class="topbar"><div class="topbar-inner"><a class="brand" href="#step-1">7주차 이차부등식</a><div class="progress"><span id="step-count">1/5</span><nav id="step-dots" aria-label="단계 바로가기"></nav></div><button id="theme" type="button" aria-label="화면 색 바꾸기">화면 색</button></div></header>
+<div class="app-layout">
+<aside class="side-nav"><p class="side-title">한 수업 한 바퀴</p><p>부호를 보고, 이유를 말하고,<br>다음 수업까지 이어 가요.</p><nav id="step-list" aria-label="수업 순서"></nav></aside>
+<main id="lesson">
+<div class="lesson-meta"><span class="demo-badge">가상 예시</span><span id="signature">차이수학 원표쌤</span></div>
+<section id="step-1" class="step-card" aria-labelledby="heading-1">
+<div class="card-heading"><span class="step-label">1 · 풀기</span><h1 id="heading-1" tabindex="-1">어느 범위가 해일까요?</h1><p>두 근 바깥과 사이의 부호를 먼저 확인해요.</p></div>
+<div id="baseline-problem" class="hero-formula"></div>
+<div id="baseline-choices"></div>
+<button id="check-baseline" type="button" class="primary wide" aria-expanded="false" aria-controls="baseline-answer">정답 확인</button>
+<p id="baseline-status" class="feedback" role="status"></p>
+<div id="baseline-answer" class="answer" hidden></div>
+<p class="curriculum">2022 개정 공통수학1 [10공수1-02-11]<br>서로 다른 두 정수 근만 다뤄요. 중근·허근은 다루지 않아요.</p>
+</section>
+<section id="step-2" class="step-card" aria-labelledby="heading-2" hidden>
+<div class="card-heading"><span class="step-label blue">2 · 조건 바꿔 비교</span><h1 id="heading-2" tabindex="-1">등호 하나가 바꾸는 것</h1><p>같은 식에서 두 근의 포함 여부를 비교해요.</p></div>
+<div id="compare-controls" class="conditions"></div><p class="hint">a는 0을 뺀 −3~3, 두 근은 −4~4의 정수이며 r&lt;s예요. 조건을 바꾸면 선택과 해설이 지워져요.</p>
+<p id="compare-error" role="status" class="feedback"></p>
+<div id="compare-problem" class="hero-formula compact"></div><div id="compare-choices"></div>
+<button id="check-compare" type="button" class="primary wide" aria-expanded="false" aria-controls="compare-answer">선택 확인하고 비교</button>
+<p id="compare-status" class="feedback" role="status"></p><div id="compare-answer" class="answer" hidden></div>
+</section>
+<section id="step-3" class="step-card" aria-labelledby="heading-3" hidden>
+<div class="card-heading"><span class="step-label pink">3 · 틀린 해 고치기</span><h1 id="heading-3" tabindex="-1">어디서 달라졌을까요?</h1><p>두 근을 직접 대입하고, 고친 이유를 설명해요.</p></div>
+<div id="reason-problem" class="reason-prompt"></div>
+<div class="field"><label for="reason-work">내가 고친 해와 풀이</label><textarea id="reason-work" rows="5" maxlength="2000" placeholder="두 근에서 함숫값이 0인지 확인해 보세요."></textarea></div>
+<div class="field"><label for="reason-why">이렇게 고친 이유</label><textarea id="reason-why" rows="3" maxlength="1000" placeholder="부등호에 등호가 있으므로…"></textarea></div>
+<p class="hint">이 칸은 수업 중 연습용이에요. 원본 파일·브라우저에 저장하거나 수집하지 않아요.</p>
+<details><summary>풀이를 쓴 뒤 해설과 비교하기</summary><div id="reason-answer" class="answer"></div></details>
+</section>
+<section id="step-4" class="step-card" aria-labelledby="heading-4" hidden>
+<div class="card-heading"><span class="step-label">4 · 우리 반 과제 묶기</span><h1 id="heading-4" tabindex="-1">설명할 문제를 골라요</h1><p>3~9문제를 담고, 계산과 문장을 확인해요.</p></div>
+<details class="settings"><summary>별명·과제 제목·안내 바꾸기</summary><div class="field"><label for="nickname">선생님 별명</label><input id="nickname" maxlength="40"></div><div class="field"><label for="title">과제 제목</label><input id="title" maxlength="100"></div><div class="field"><label for="instructions">학생에게 줄 안내</label><textarea id="instructions" rows="3" maxlength="1000"></textarea></div></details>
+<div class="field"><label for="practice">새 묶음으로 바꾸기 · 현재 문제를 교체해요</label><select id="practice"><option value="basic">기본 연습 · 풀기 2 + 비교 1</option><option value="explain">설명 연습 · 풀기·비교·이유 각 1</option></select></div>
+<div id="questions"></div><button id="add-question" type="button" class="wide">문제 추가</button>
+<p id="export-status" role="status" class="feedback"></p>
+<p class="hint">조건·유형·메모를 고치면 확인 체크가 풀려요. 학생에게는 학생용 파일을 전해 주세요.</p>
+<details id="student-output"><summary>학생용 과제</summary><div class="export-actions" data-audience="student"></div></details>
+<details id="teacher-output"><summary>교사용 해설</summary><div class="export-actions" data-audience="teacher"></div></details>
+<p class="hint">저장하면 전체 내용도 화면에 열려요. 다운로드가 막히면 직접 선택해 복사하세요. 인쇄는 저장한 HTML을 브라우저에서 열어 사용할 수 있어요.</p>
+</section>
+<section id="step-5" class="step-card" aria-labelledby="heading-5" hidden>
+<div class="card-heading"><span class="step-label blue">5 · 원본 저장·다음 수업</span><h1 id="heading-5" tabindex="-1">다음 시간에도 이어서</h1><p>문제와 교사 메모를 원본으로 보관해요.</p></div>
+<div class="field"><label for="reviewDate">다시 풀어 볼 날짜 (선택)</label><input id="reviewDate" type="date" min="2000-01-01" max="2100-12-31"></div><p id="review-label" class="review-label"></p><p class="hint">날짜만 표시해요. 알림·예약·발송은 만들지 않아요.</p>
+<div class="action-stack"><button id="save-json" class="primary" type="button">원본 JSON 저장</button><button id="copy-json" type="button">원본 JSON 복사</button><button id="manual-json" type="button">원본 직접 선택해 복사</button><button id="store-save" type="button">이 브라우저에 저장</button><button id="store-load" type="button">브라우저에서 불러오기</button></div>
+<div class="field"><label for="load-file">JSON 파일 불러오기 · 최대 64KB</label><input id="load-file" type="file" accept=".json,application/json"></div>
+<details><summary>파일 선택 대신 붙여 넣기</summary><div class="field"><label for="json-text">JSON 전체 내용</label><textarea id="json-text" rows="5" maxlength="65536"></textarea></div><button id="load-text" type="button">붙여 넣은 원본 불러오기</button></details>
+<p class="hint">불러오면 현재 과제를 교체하고 모든 확인 체크를 해제해요. 잘못된 파일은 현재 과제를 바꾸지 않아요. 다른 기기에서는 JSON 파일로 옮겨 주세요.</p>
+</section>
+<p id="status" class="feedback" role="status" aria-live="polite"></p>
+<p class="privacy">실제 학생 이름·성적·연락처를 입력하지 마세요.<br>풀이·점수·제출은 수집하지 않아요.</p>
+<noscript>이 수업 도구를 사용하려면 자바스크립트를 켜 주세요.</noscript>
+</main></div>
+<footer class="bottom-bar"><div><button id="previous" type="button">이전</button><span id="nav-caption">풀기</span><button id="next" class="primary" type="button">다음</button></div></footer>
+<main id="print-sheet" hidden></main>
+</body>
+</html>
