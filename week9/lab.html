@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>9주차 · 빛의 방 · 다섯 개의 방</title>
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="l1.css">
+  <link rel="stylesheet" href="lab.css">
+  <script src="area.js" defer></script>
+  <script src="stage.js" defer></script>
+  <script src="files.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="lab.js" defer></script>
+</head>
+<body data-lab data-level="5" data-room="1" data-lesson="직각삼각형 안의 직사각형">
+  <nav id="room-rail" class="no-print" aria-label="전시실 선택"></nav>
+  <nav id="room-progress" class="no-print" aria-label="전시실 선택"></nav>
+  <div class="page">
+    <header class="masthead">
+      <div class="mastline">
+        <p>9주차 · 직각삼각형 안의 직사각형</p>
+        <div class="mast-actions">
+          <button type="button" id="projection-toggle" class="no-print" aria-pressed="false" aria-keyshortcuts="P Escape" title="P로 전환 · Esc로 돌아가기">수업 화면</button>
+        </div>
+      </div>
+      <h1>빛의 방 <span>다섯 개의 방</span></h1>
+      <details class="lesson-settings no-print">
+        <summary>수업 이름과 별명</summary>
+        <div class="setup">
+          <label for="nickname">별명<input id="nickname" maxlength="30" autocomplete="off"></label>
+          <label for="lesson-title">수업용 제목<input id="lesson-title" maxlength="40" autocomplete="off"></label>
+        </div>
+      </details>
+    </header>
+    <main>
+      <section id="gallery" aria-labelledby="room-heading">
+        <div class="gallery-heading">
+          <h2 id="room-heading" tabindex="-1">방 1 · 예상</h2>
+          <div id="level-controls" class="no-print" hidden></div>
+        </div>
+        <div id="stage"></div>
+        <p class="wall-label" id="wall-label" hidden>작품 · 직각삼각형 안의 직사각형, 2026, 빛</p>
+      </section>
+      <section class="room-panel" id="room-1" aria-label="예상"></section>
+      <section class="room-panel" id="room-2" aria-label="두 개의 빛" hidden></section>
+      <section class="room-panel" id="room-3" aria-label="방의 크기" hidden>
+        <p class="room-prompt" id="explanation-prompt">그래프를 공개하면 관찰을 식으로 설명할 수 있어요.</p>
+      </section>
+      <section class="room-panel" id="room-4" aria-label="목표의 빛" hidden>
+        <p class="room-prompt" id="target-locked">예상하고 그래프를 공개하면 수평선이 나타나요. 수평선과 포물선이 만나는 곳을 찾아보세요.</p>
+      </section>
+      <section class="room-panel" id="room-5" aria-label="기록의 방" hidden>
+        <button type="button" id="review-jump" class="no-print">방 4에서 수업 검토하기</button>
+      </section>
+      <div id="level-work" hidden></div>
+    </main>
+    <footer>2022 개정 공통수학1 · 이차함수의 최대·최소 · 미분 없이 · 실제 학생 정보 없음</footer>
+  </div>
+  <nav id="room-stepper" class="no-print" aria-label="이전 방과 다음 방">
+    <button type="button" id="prev-room">이전 방</button>
+    <span id="room-position" aria-hidden="true"></span>
+    <button type="button" id="next-room">다음 방</button>
+  </nav>
+</body>
+</html>
