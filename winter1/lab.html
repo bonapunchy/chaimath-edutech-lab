@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>2027 윈터 1회차 · 한글 하나로, 수업 화면 한 벌</title>
+  <link rel="stylesheet" href="../assets/lab.css">
+  <link rel="stylesheet" href="winter1.css">
+</head>
+<body data-level="lab">
+  <main class="lab-shell">
+    <header class="lab-head">
+      <p class="eyebrow">2027 WINTER W1 · 5단계 통합판</p>
+      <h1>한글 하나로, 수업 화면 한 벌</h1>
+      <p class="meta" data-teacher>김원표T · 차이수학 · 수학</p>
+    </header>
+
+    <div class="w1-shell">
+      <nav aria-label="수업 화면 제작 단계">
+        <ol class="w1-steps" role="tablist">
+          <li><button type="button" role="tab" data-tab-btn="1" aria-selected="true">① 파일·원본</button></li>
+          <li><button type="button" role="tab" data-tab-btn="2" aria-selected="false">② 크기·수식 통일</button></li>
+          <li><button type="button" role="tab" data-tab-btn="3" aria-selected="false">③ 문항·번호·이어보기</button></li>
+          <li><button type="button" role="tab" data-tab-btn="4" aria-selected="false">④ 그림 확대·라벨</button></li>
+          <li><button type="button" role="tab" data-tab-btn="5" aria-selected="false">⑤ 설정·일괄 출력</button></li>
+        </ol>
+      </nav>
+
+      <section class="panel stack" data-tab-panel="1" aria-labelledby="lab-s1">
+        <h2 id="lab-s1">① 한글(.hwpx) 복사본 불러오기 · 원본 보호 확인</h2>
+        <div class="w1-drop" id="w1-drop">
+          <p class="note">원본 파일은 읽기 전용으로만 열며, 바이너리 <code>.hwp</code>는 Windows + 한글 2024 로컬 변환기를 쓰거나 한글에서 <code>.hwpx</code>로 저장해 올려 주세요.</p>
+          <div class="row w1-btn-row">
+            <label class="btn btn-primary" for="w1-file-input">.hwpx 파일 열기</label>
+            <input id="w1-file-input" type="file" accept=".hwpx,.hwp" class="w1-hidden">
+            <button type="button" class="btn" id="w1-load-sample">체험용 예시 HWPX 불러오기</button>
+          </div>
+        </div>
+        <div id="w1-file-info" class="stack"></div>
+        <div id="w1-unextracted"></div>
+      </section>
+
+      <section class="panel stack w1-hidden" data-tab-panel="2" aria-labelledby="lab-s2">
+        <h2 id="lab-s2">② 복사본 본문·수식 기준 크기 통일</h2>
+        <div class="row">
+          <label class="field" for="w1-body-pt">본문 크기(pt)<input id="w1-body-pt" class="w1-input-num" type="number" min="8" max="24" step="0.5" value="12"></label>
+          <label class="field" for="w1-eq-pt">수식 기준 크기(pt)<input id="w1-eq-pt" class="w1-input-num" type="number" min="8" max="28" step="0.5" value="13"></label>
+          <label class="w1-check-label"><input id="w1-eq-bold" type="checkbox"> 수업 화면에서 수식 굵게 표시</label>
+          <button type="button" class="btn btn-primary" id="w1-run-unify">복사본 크기 통일 실행</button>
+        </div>
+        <div id="w1-unify-out"></div>
+      </section>
+
+      <section class="panel stack w1-hidden" data-tab-panel="3" aria-labelledby="lab-s3">
+        <h2 id="lab-s3">③ 문항 후보 · 번호 순서 점검 · 이어보기 분할</h2>
+        <div id="w1-seq-check"></div>
+        <div class="row">
+          <label class="field" for="w1-cont-chars">이어보기 분할 기준(글자 수)<input id="w1-cont-chars" class="w1-input-num" type="number" min="80" max="500" step="10" value="180"></label>
+          <button type="button" class="btn" id="w1-approve-all">전체 승인(대조 확인 후)</button>
+          <button type="button" class="btn btn-quiet" id="w1-clear-all">승인 해제</button>
+        </div>
+        <div id="w1-prob-list" class="w1-cand-list"></div>
+      </section>
+
+      <section class="panel stack w1-hidden" data-tab-panel="4" aria-labelledby="lab-s4">
+        <h2 id="lab-s4">④ 큰 그림 후보 확인 및 확대 화면 추가</h2>
+        <div class="row">
+          <label class="field" for="w1-fig-min-mm">큰 그림 후보 기준(mm)<input id="w1-fig-min-mm" class="w1-input-num" type="number" min="15" max="150" step="5" value="35"></label>
+        </div>
+        <p class="note">순서: <strong>문제 → (이어보기) → 승인한 그림 확대 → 다음 문제</strong>. 그림 없는 문항에는 빈 확대 화면을 만들지 않습니다.</p>
+        <div id="w1-fig-list"></div>
+      </section>
+
+      <section class="panel stack w1-hidden" data-tab-panel="5" aria-labelledby="lab-s5">
+        <h2 id="lab-s5">⑤ 설정 재사용(JSON) · 일괄 출력 · PPTX 안내</h2>
+        <div class="row">
+          <label class="field" for="w1-cfg-sig">수업 서명<input id="w1-cfg-sig" type="text" maxlength="40" value="차이수학 원표쌤"></label>
+          <label class="field" for="w1-cfg-scale">기본 글자 배율<select id="w1-cfg-scale"><option value="0.9">90%</option><option value="1" selected>100%</option><option value="1.1">110%</option><option value="1.2">120%</option></select></label>
+          <label class="w1-check-label"><input id="w1-cfg-margin" type="checkbox"> 기본 판서 여백 켜기</label>
+          <label class="w1-check-label"><input id="w1-cfg-cond" type="checkbox"> 기본 조건 강조 켜기</label>
+        </div>
+        <div class="row w1-btn-row">
+          <button type="button" class="btn btn-primary" id="w1-cfg-export">설정 JSON 저장</button>
+          <label class="btn" for="w1-cfg-file">설정 JSON 파일 불러오기</label>
+          <input id="w1-cfg-file" type="file" accept=".json" class="w1-hidden">
+        </div>
+        <label class="field" for="w1-cfg-import-text">설정 JSON 붙여 넣기
+          <textarea id="w1-cfg-import-text" class="w1-textarea-sm" placeholder='{"version":1,"schema":"chaimath-lesson-screen-config",...}'></textarea>
+        </label>
+        <div class="row w1-btn-row">
+          <button type="button" class="btn" id="w1-cfg-import">JSON 검증·적용</button>
+        </div>
+        <div id="w1-cfg-status"></div>
+        <div class="w1-honest-box">
+          <strong>PPTX 출력 안내</strong>: 브라우저에서는 PPTX를 직접 만들지 않습니다. PPTX 출력은 로컬 Python 변환기에서 같은 설정 JSON으로 생성합니다.
+        </div>
+      </section>
+
+      <section class="panel stack" aria-labelledby="lab-preview">
+        <h2 id="lab-preview">16:9 수업 화면 미리보기 및 독립 HTML 저장</h2>
+        <div id="w1-scene-seq"></div>
+        <div id="w1-excluded-out"></div>
+        <p class="note" id="w1-gate-note">선생님이 최소 1문항을 확인(승인)해야 수업 화면 HTML이 생성됩니다.</p>
+        <div class="row w1-btn-row">
+          <button type="button" class="btn btn-primary" id="w1-save-html" disabled>확인한 문항만 독립 HTML 저장</button>
+        </div>
+        <div class="w1-preview-wrap">
+          <iframe id="w1-preview-frame" class="w1-preview-frame" title="16:9 수업 화면 미리보기" sandbox="allow-scripts"></iframe>
+        </div>
+        <p class="note">안내: 화면의 수식은 수업 화면용 표시(MathML)이며, 편집 가능한 한글 수식이 아닙니다.</p>
+      </section>
+    </div>
+  </main>
+  <script src="../assets/lab.js"></script>
+  <script src="sample-assets.js"></script>
+  <script src="hwpx-core.js"></script>
+  <script src="deck-builder.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

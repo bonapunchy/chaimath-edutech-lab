@@ -1,0 +1,177 @@
+/* 차이수학 2027 윈터 주간미션 1회차 전용 스타일 (assets/lab.css 위에 얹음) */
+.w1-shell { display: grid; gap: 1.25rem; min-width: 0; }
+.w1-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin: 0 0 .25rem;
+  padding: 0;
+  list-style: none;
+}
+.w1-steps button {
+  min-height: 44px;
+  padding: .45rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .88rem;
+  font-weight: 700;
+}
+.w1-steps button[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.w1-drop {
+  border: 2px dashed var(--line);
+  border-radius: 8px;
+  padding: 1rem;
+  background: var(--accent-soft);
+  display: grid;
+  gap: .65rem;
+}
+.w1-drop.dragover { border-color: var(--accent); }
+.w1-file-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem .8rem;
+  font: 500 .8rem/1.5 var(--font-mono);
+  color: var(--muted);
+  word-break: break-all;
+}
+.w1-honest-box {
+  padding: .85rem 1rem;
+  border-left: 4px solid var(--warn);
+  background: var(--surface);
+  border-radius: 0 6px 6px 0;
+  font-size: .9rem;
+}
+.w1-error-box {
+  padding: .85rem 1rem;
+  border-left: 4px solid var(--bad);
+  background: var(--surface);
+  border-radius: 0 6px 6px 0;
+  font-size: .9rem;
+  color: var(--bad);
+  font-weight: 600;
+}
+.w1-ok-box {
+  padding: .85rem 1rem;
+  border-left: 4px solid var(--ok);
+  background: var(--surface);
+  border-radius: 0 6px 6px 0;
+  font-size: .9rem;
+}
+.w1-cand-list {
+  display: grid;
+  gap: .85rem;
+}
+.w1-cand-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: .9rem 1rem;
+  background: var(--surface);
+  display: grid;
+  gap: .55rem;
+  min-width: 0;
+}
+.w1-cand-card.approved { border-color: var(--ok); box-shadow: inset 4px 0 0 var(--ok); }
+.w1-cand-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem .7rem;
+}
+.w1-cand-head strong { font-size: 1rem; }
+.w1-eq-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: .86rem;
+  display: grid;
+  gap: .25rem;
+}
+.w1-fig-grid {
+  display: grid;
+  gap: .9rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.w1-fig-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: .85rem;
+  background: var(--surface);
+  display: grid;
+  gap: .55rem;
+  min-width: 0;
+}
+.w1-fig-thumb {
+  background: #fff;
+  border: 1px solid #d9e0d8;
+  border-radius: 6px;
+  padding: .4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+  max-height: 220px;
+}
+.w1-fig-thumb img { max-width: 100%; max-height: 200px; width: auto; height: auto; object-fit: contain; }
+.w1-preview-wrap {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: .75rem;
+  background: #fff;
+  color: #0d1b3e;
+  overflow: hidden;
+}
+.w1-preview-frame {
+  width: 100%;
+  min-height: 240px;
+  aspect-ratio: 16 / 10;
+  border: 1px solid #c9d5ea;
+  border-radius: 6px;
+  background: #fff;
+}
+.w1-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  font-weight: 600;
+  font-size: .92rem;
+  cursor: pointer;
+}
+.w1-check-label input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.w1-seq-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.w1-seq-item {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: .3rem .65rem;
+  font-size: .82rem;
+  font-weight: 600;
+  background: var(--paper);
+}
+.w1-seq-item.figure {
+  border-color: var(--graph-f);
+  color: var(--graph-f);
+}
+.w1-btn-row .btn { min-height: 44px; }
+.w1-input-num { max-width: 120px; }
+.w1-textarea-sm { min-height: 92px; font-family: var(--font-mono); font-size: .84rem; }
+.w1-hidden { display: none !important; }
+@media (max-width: 640px) {
+  .w1-steps button { flex: 1 1 auto; font-size: .82rem; padding: .4rem .6rem; }
+  .w1-preview-frame { aspect-ratio: 4 / 5; min-height: 320px; }
+}
