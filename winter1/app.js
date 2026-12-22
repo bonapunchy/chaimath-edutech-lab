@@ -9,7 +9,17 @@
   const D = window.Winter1DeckBuilder;
   const esc = (v) => C.escHtml(v);
 
-  const LEVEL = (document.body.dataset.level || 'lab').toLowerCase();
+  const LEVEL = (() => {
+    const bodyLv = (document.body.dataset.level || 'lab').toLowerCase();
+    try {
+      const q = new URLSearchParams(window.location.search).get('level');
+      if (q && /^([1-5]|l[1-5]|lab)$/i.test(q)) {
+        const ql = q.toLowerCase();
+        return /^[1-5]$/.test(ql) ? `l${ql}` : ql;
+      }
+    } catch (_) { /* ignore */ }
+    return bodyLv;
+  })();
   const HAS = {
     unify: ['l2', 'l3', 'l4', 'l5', 'lab'].includes(LEVEL),
     multi: ['l3', 'l4', 'l5', 'lab'].includes(LEVEL),
@@ -74,6 +84,10 @@
   }
 
   function applyEditedText(prob, newText) {
+    if (typeof C.rebuildLinesFromTemplate === 'function') {
+      C.rebuildLinesFromTemplate(prob, newText);
+      return;
+    }
     const rawLines = String(newText == null ? '' : newText).split(/\r?\n/);
     prob.plainText = rawLines.join('\n');
     prob.lines = rawLines
@@ -82,7 +96,6 @@
         plain: ln
       }))
       .filter((l) => l.parts.length);
-    // 편집 후에는 재확인 유도를 위해 승인 상태를 유지할지 여부는 안내 문구로 표시
   }
 
   function renderFileSection() {
@@ -230,7 +243,7 @@
         `<label class="field" for="w1-single-select">수업 화면으로 만들 한 문제 선택<select id="w1-single-select">${selOptions}</select></label>` +
         `<article class="w1-cand-card ${sel.approved ? 'approved' : ''}">` +
         `<div class="w1-cand-head"><strong>원문항 ${esc(sel.sourceNo)}번</strong><span class="chip">${esc(sel.topic)}</span><span class="chip chip-demo">후보</span></div>` +
-        `<label class="field" for="w1-single-text">추출된 글(원본과 대조 후 필요하면 수정)<textarea id="w1-single-text" class="w1-textarea-sm">${esc(sel.plainText)}</textarea></label>` +
+        `<label class="field" for="w1-single-text">추출된 글({{EQ1}} 등 수식 자리표시는 유지하면 수식 렌더링이 보존됩니다)<textarea id="w1-single-text" class="w1-textarea-sm">${esc(sel.editTemplate || sel.plainText)}</textarea></label>` +
         `<div><strong>추출 수식 목록 (${sel.equations.length}개)</strong>${eqRows}</div>` +
         figNote +
         `<label class="w1-check-label"><input type="checkbox" id="w1-single-approve"${sel.approved ? ' checked' : ''}> 원본의 식·조건·기호·첨자와 대조했고, 이 문항을 수업 화면으로 만들겠습니다.</label>` +
@@ -255,6 +268,7 @@
     listEl.innerHTML = state.problems.map((p) => {
       const eqBadge = `<span class="chip">수식 ${p.equations.length}</span>`;
       const figBadge = p.figures.length ? `<span class="chip chip-demo">그림 ${p.figures.length}</span>` : '';
+      const solBadge = (p.solutionLines && p.solutionLines.length) ? '<span class="chip chip-ok">정답·해설 연결됨</span>' : '';
       const unexBadge = p.unextracted.length ? `<span class="chip chip-warn">주의 ${p.unextracted.length}</span>` : '';
       const lockedCnt = p.equations.filter((eq) => eq.locked).length;
       const lockBadge = lockedCnt ? `<span class="chip chip-bad">잠금 수식 ${lockedCnt}</span>` : '';
@@ -264,8 +278,8 @@
         : '';
       return (
         `<article class="w1-cand-card ${p.approved ? 'approved' : ''}" data-prob-id="${esc(p.id)}">` +
-        `<div class="w1-cand-head"><strong>원문항 ${esc(p.sourceNo)}번</strong><span class="chip">${esc(p.marker)}</span><span class="chip">${esc(p.topic)}</span>${eqBadge}${figBadge}${lockBadge}${unexBadge}${statusBadge}</div>` +
-        `<label class="field" for="w1-txt-${esc(p.id)}">문항 본문(수정 시 수업 화면 반영)<textarea id="w1-txt-${esc(p.id)}" class="w1-textarea-sm" data-prob-edit="${esc(p.id)}">${esc(p.plainText)}</textarea></label>` +
+        `<div class="w1-cand-head"><strong>원문항 ${esc(p.sourceNo)}번</strong><span class="chip">${esc(p.marker)}</span><span class="chip">${esc(p.topic)}</span>${eqBadge}${figBadge}${solBadge}${lockBadge}${unexBadge}${statusBadge}</div>` +
+        `<label class="field" for="w1-txt-${esc(p.id)}">문항 본문({{EQ1}}·{{BOX1}} 토큰 유지 시 수식·상자 보존)<textarea id="w1-txt-${esc(p.id)}" class="w1-textarea-sm" data-prob-edit="${esc(p.id)}">${esc(p.editTemplate || p.plainText)}</textarea></label>` +
         eqList +
         `<div class="row"><label class="w1-check-label"><input type="checkbox" data-prob-approve="${esc(p.id)}"${p.approved ? ' checked' : ''}> 확인 완료(출력 포함)</label></div>` +
         `</article>`

@@ -381,7 +381,8 @@
     while (i < s.length) {
       const ch = s[i];
       if (ch === '`' || ch === '~' || ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') { i++; continue; }
-      if (ch === '{' || ch === '}' || ch === '^' || ch === '_') { tokens.push({ t: ch, v: ch }); i++; continue; }
+      if (ch === '{' || ch === '}' || ch === '^' || ch === '_' || ch === '#' || ch === '&') { tokens.push({ t: ch, v: ch }); i++; continue; }
+      if (ch === "'") { tokens.push({ t: 'op', v: '′' }); i++; continue; }
       if (ch === '"') {
         let j = i + 1;
         while (j < s.length && s[j] !== '"') j++;
@@ -508,6 +509,41 @@
           return { mml: '', plain: '' };
         }
         if (w === 'PILE' || w === 'pile' || w === 'matrix' || w === 'pmatrix' || w === 'bmatrix' || w === 'cases') {
+          if (peek() && peek().t === '{') {
+            next(); // consume '{'
+            const rows = [];
+            let curRow = [];
+            while (pos < tokens.length && peek().t !== '}') {
+              const cellNodes = parseSeq(new Set(['&', '#', '}']));
+              curRow.push(wrapMrow(cellNodes));
+              if (peek() && peek().t === '&') {
+                next();
+              } else if (peek() && peek().t === '#') {
+                next();
+                rows.push(curRow);
+                curRow = [];
+              } else {
+                break;
+              }
+            }
+            if (curRow.length) rows.push(curRow);
+            if (peek() && peek().t === '}') next();
+            const alignAttr = w === 'cases' ? ' columnalign="left"' : '';
+            const mtable = '<mtable' + alignAttr + '>' +
+              rows.map((r) => '<mtr>' + r.map((c) => `<mtd>${c.mml}</mtd>`).join('') + '</mtr>').join('') +
+              '</mtable>';
+            const plainRows = rows.map((r) => r.map((c) => c.plain).join(', ')).join('; ');
+            if (w === 'cases') {
+              return { mml: `<mrow><mo>{</mo>${mtable}</mrow>`, plain: `{ ${plainRows} }` };
+            }
+            if (w === 'pmatrix') {
+              return { mml: `<mrow><mo>(</mo>${mtable}<mo>)</mo></mrow>`, plain: `(${plainRows})` };
+            }
+            if (w === 'bmatrix') {
+              return { mml: `<mrow><mo>[</mo>${mtable}<mo>]</mo></mrow>`, plain: `[${plainRows}]` };
+            }
+            return { mml: mtable, plain: `[${plainRows}]` };
+          }
           warnings.push(`복합 수식 명령(${w})은 원문 스크립트 대조가 필요합니다.`);
           return { mml: `<mtext>${escHtml(w)}</mtext>`, plain: w };
         }
@@ -575,24 +611,41 @@
       return base;
     }
 
-    function parseSeq(stopChar) {
+    function parseSeq(stopSet) {
+      const isStop = (tok) => {
+        if (!tok || !stopSet) return false;
+        return typeof stopSet === 'string' ? tok.t === stopSet : stopSet.has(tok.t);
+      };
       const items = [];
       while (pos < tokens.length) {
-        if (stopChar && peek().t === stopChar) break;
+        if (isStop(peek())) break;
+        const tk = peek();
+        if (tk && (tk.t === '&' || tk.t === '#')) {
+          next();
+          items.push({ mml: `<mo>${escHtml(tk.v === '#' ? ',' : ' ')}</mo>`, plain: tk.v === '#' ? ' / ' : ' ' });
+          continue;
+        }
         const node = parseScripted();
         if (!node) break;
         if (node.mml === '' && node.plain === '') continue;
         items.push(node);
       }
-      // Handle `a over b` inside current sequence
-      const overIdx = items.findIndex((x) => x.isOver);
-      if (overIdx >= 0) {
-        const num = wrapMrow(items.slice(0, overIdx));
-        const den = wrapMrow(items.slice(overIdx + 1));
-        return [{
+      // 한글 수식 `A over B`: 인접 단일 항목(중괄호 블록/원자)끼리만 순서대로 결합
+      let safety = 0;
+      while (safety++ < 200) {
+        const overIdx = items.findIndex((x) => x && x.isOver);
+        if (overIdx < 0) break;
+        const hasLeft = overIdx > 0 && !items[overIdx - 1].isOver;
+        const hasRight = overIdx + 1 < items.length && !items[overIdx + 1].isOver;
+        const num = hasLeft ? items[overIdx - 1] : { mml: '<mrow></mrow>', plain: '' };
+        const den = hasRight ? items[overIdx + 1] : { mml: '<mrow></mrow>', plain: '' };
+        const fracNode = {
           mml: `<mfrac>${num.mml}${den.mml}</mfrac>`,
           plain: `(${num.plain})/(${den.plain})`
-        }];
+        };
+        const start = hasLeft ? overIdx - 1 : overIdx;
+        const delCount = (hasLeft ? 1 : 0) + 1 + (hasRight ? 1 : 0);
+        items.splice(start, delCount, fracNode);
       }
       return items;
     }
@@ -798,16 +851,46 @@
           parts.push({ type: 'fig', fig: figObj });
         }
       } else if (tag === 'hp:tbl') {
-        const tblText = decodeXmlEntities(
-          inner.replace(/<hp:t\b[^>]*>([\s\S]*?)<\/hp:t>/g, ' $1 ').replace(/<[^>]+>/g, ' ')
-        ).replace(/\s+/g, ' ').trim();
-        unextracted.push({
-          kind: '표',
-          id: attrs.id || `tbl-${pIndex + 1}`,
-          location: `${ctx.sectionName} 문단 ${pIndex + 1}`,
-          reason: `표 구조는 단순 텍스트로만 추출됩니다(표 레이아웃 직접 확인 필요). 요약: ${tblText.slice(0, 60)}`
-        });
-        if (tblText) parts.push({ type: 'text', text: `[표 요약: ${tblText}]` });
+        const trBlocks = extractTopTags(inner, 'hp:tr');
+        const tableRows = [];
+        let totalCells = 0;
+        for (const tr of trBlocks) {
+          const tcBlocks = extractTopTags(tr.inner, 'hp:tc');
+          const rowCells = [];
+          for (const tc of tcBlocks) {
+            totalCells++;
+            const cellParas = extractTopTags(tc.inner, 'hp:p');
+            const cellLines = [];
+            for (let cpIdx = 0; cpIdx < cellParas.length; cpIdx++) {
+              const sub = parseParagraphInline(cellParas[cpIdx].inner, ctx, pIndex);
+              if (sub.equations.length) equations.push(...sub.equations);
+              if (sub.figures.length) figures.push(...sub.figures);
+              if (sub.unextracted.length) unextracted.push(...sub.unextracted);
+              if (sub.parts.length) cellLines.push({ parts: sub.parts, plain: sub.plain });
+            }
+            rowCells.push({
+              lines: cellLines,
+              plain: cellLines.map((l) => l.plain).filter(Boolean).join('\n')
+            });
+          }
+          if (rowCells.length) tableRows.push(rowCells);
+        }
+        if (tableRows.length) {
+          const boxPlain = tableRows.map((r) => r.map((c) => c.plain).filter(Boolean).join(' | ')).filter(Boolean).join('\n');
+          parts.push({
+            type: 'box',
+            isSingleBox: totalCells <= 2,
+            rows: tableRows,
+            plain: boxPlain
+          });
+        } else {
+          unextracted.push({
+            kind: '표',
+            id: attrs.id || `tbl-${pIndex + 1}`,
+            location: `${ctx.sectionName} 문단 ${pIndex + 1}`,
+            reason: '빈 표 또는 인식할 수 없는 표 구조입니다.'
+          });
+        }
       } else if (tag === 'hp:ole') {
         unextracted.push({
           kind: 'OLE 개체',
@@ -830,6 +913,7 @@
       .map((p) => {
         if (p.type === 'text') return p.text;
         if (p.type === 'eq') return p.eq.plain;
+        if (p.type === 'box') return p.plain;
         if (p.type === 'fig') return '';
         return `[${p.label}]`;
       })
@@ -931,24 +1015,31 @@
     };
   }
 
-  function matchProblemStart(text) {
+  function matchProblemStart(text, allowCircled) {
     const t = String(text || '').trim();
     if (!t) return null;
     let m;
-    if ((m = t.match(/^\[(\d{1,3})\]\s*(.*)$/))) return { sourceNo: Number(m[1]), marker: `[${m[1]}]`, rest: m[2] };
-    if ((m = t.match(/^문제\s*(\d{1,3})[.)\s:]+(.*)$/))) return { sourceNo: Number(m[1]), marker: `문제 ${m[1]}`, rest: m[2] };
-    if ((m = t.match(/^(\d{1,3})\.\s+([\s\S]*)$/))) return { sourceNo: Number(m[1]), marker: `${m[1]}.`, rest: m[2] };
-    if ((m = t.match(/^(\d{1,3})\)\s+([\s\S]*)$/))) return { sourceNo: Number(m[1]), marker: `${m[1]})`, rest: m[2] };
-    const first = t[0];
-    const cIdx = CIRCLED_NUMS.indexOf(first);
-    if (cIdx >= 0 && (!t[1] || /\s/.test(t[1]))) {
-      return { sourceNo: cIdx + 1, marker: first, rest: t.slice(1).trim() };
+    if ((m = t.match(/^\[(\d{1,3})\]\s*(.*)$/))) return { sourceNo: Number(m[1]), marker: `[${m[1]}]`, rest: m[2], kind: 'arabic' };
+    if ((m = t.match(/^문제\s*(\d{1,3})[.)\s:]+(.*)$/))) return { sourceNo: Number(m[1]), marker: `문제 ${m[1]}`, rest: m[2], kind: 'arabic' };
+    if ((m = t.match(/^(\d{1,3})\.\s+([\s\S]*)$/))) return { sourceNo: Number(m[1]), marker: `${m[1]}.`, rest: m[2], kind: 'arabic' };
+    if ((m = t.match(/^(\d{1,3})\)\s+([\s\S]*)$/))) return { sourceNo: Number(m[1]), marker: `${m[1]})`, rest: m[2], kind: 'arabic' };
+    if (allowCircled !== false) {
+      const first = t[0];
+      const cIdx = CIRCLED_NUMS.indexOf(first);
+      // 한 줄에 ① ... ② ... 객관식 선지가 나열된 경우는 문항 시작이 아님
+      const hasMultipleChoicesOnLine = first === '①' && /[②③④⑤]/.test(t);
+      if (cIdx >= 0 && !hasMultipleChoicesOnLine && (!t[1] || /\s/.test(t[1]))) {
+        return { sourceNo: cIdx + 1, marker: first, rest: t.slice(1).trim(), kind: 'circled' };
+      }
     }
     return null;
   }
 
   function checkNumberSequence(problems) {
-    const nums = problems.map((p) => p.sourceNo).filter((n) => Number.isFinite(n));
+    const nums = problems
+      .filter((p) => p.detectedSourceNo !== false)
+      .map((p) => p.sourceNo)
+      .filter((n) => Number.isFinite(n) && n > 0);
     const missing = [];
     const duplicate = [];
     const outOfOrder = [];
@@ -974,26 +1065,124 @@
     return { missing, duplicate, outOfOrder };
   }
 
+  function mapPartForLine(part, eqTokenState) {
+    if (part.type === 'text') return { type: 'text', text: part.text };
+    if (part.type === 'eq') {
+      const tok = eqTokenState ? `{{EQ${++eqTokenState.seq}}}` : null;
+      const eqNode = {
+        type: 'eq',
+        token: tok,
+        id: part.eq.id,
+        script: part.eq.script,
+        mathml: part.eq.mathml,
+        plain: part.eq.plain,
+        warnings: part.eq.warnings,
+        locked: part.eq.locked
+      };
+      if (eqTokenState && tok) eqTokenState.map[tok] = eqNode;
+      return eqNode;
+    }
+    if (part.type === 'box') {
+      const tok = eqTokenState ? `{{BOX${++eqTokenState.boxSeq}}}` : null;
+      const mappedRows = part.rows.map((row) => row.map((cell) => ({
+        plain: cell.plain,
+        lines: cell.lines.map((ln) => ({
+          plain: ln.plain,
+          parts: ln.parts.map((sp) => mapPartForLine(sp, null)).filter(Boolean)
+        }))
+      })));
+      const boxNode = {
+        type: 'box',
+        token: tok,
+        isSingleBox: part.isSingleBox,
+        rows: mappedRows,
+        plain: part.plain
+      };
+      if (eqTokenState && tok) eqTokenState.map[tok] = boxNode;
+      return boxNode;
+    }
+    if (part.type === 'unextracted') return { type: 'unextracted', label: part.label };
+    return null;
+  }
+
+  function rebuildLinesFromTemplate(prob, editedTemplate) {
+    const map = prob.tokenMap || {};
+    const rawLines = String(editedTemplate == null ? '' : editedTemplate).split(/\r?\n/);
+    const tokenRe = /(\{\{(?:EQ|BOX)\d+\}\})/g;
+    const nextLines = [];
+    for (const ln of rawLines) {
+      if (!ln.trim()) continue;
+      const segs = ln.split(tokenRe).filter((s) => s !== '');
+      const parts = [];
+      const plainSegs = [];
+      for (const seg of segs) {
+        if (Object.prototype.hasOwnProperty.call(map, seg)) {
+          const item = map[seg];
+          parts.push(item);
+          plainSegs.push(item.plain || '');
+        } else {
+          parts.push({ type: 'text', text: seg });
+          plainSegs.push(seg);
+        }
+      }
+      if (parts.length) {
+        nextLines.push({ parts, plain: plainSegs.join('').trim() });
+      }
+    }
+    prob.editTemplate = String(editedTemplate == null ? '' : editedTemplate);
+    prob.lines = nextLines;
+    prob.plainText = nextLines.map((l) => l.plain).filter(Boolean).join('\n');
+    return prob;
+  }
+
+  function isAnswerSectionHeader(text) {
+    const t = String(text || '').trim();
+    if (!t || t.length > 40) return false;
+    return /^(?:\[|\(|<|〈|【)?\s*(?:정답\s*(?:및|과|·)?\s*해설|빠른\s*정답|정답표)\s*(?:\]|\)|>|〉|】)?$/.test(t);
+  }
+
+  function isSolutionItemStart(text) {
+    const t = String(text || '').trim();
+    if (!t) return false;
+    return /^(?:\[\d{1,3}\]|문제\s*\d{1,3}[.)\s:]+|\d{1,3}[.)]\s*|[①-⑳]\s+)\s*(?:\[정답\]|\(정답\)|〈정답〉|<정답>|【정답】|\[해설\]|\(해설\)|〈해설〉|<해설>|정답\s*[:：])/.test(t);
+  }
+
   function detectProblems(parsed, opts) {
     const options = opts || {};
     const figureMinMm = Number.isFinite(options.figureMinMm) ? options.figureMinMm : 35;
+    // 아라비아 번호 문항(1., 1), [1], 문제 1)이 하나라도 있으면 ①~⑤는 객관식 선지로 취급한다.
+    const hasArabicProblems = parsed.paragraphs.some((p) => matchProblemStart(p.plain, false) !== null);
+    const allowCircledAsProblem = !hasArabicProblems;
     const groups = [];
     let current = null;
+    let inAnswerSection = false;
 
     for (const p of parsed.paragraphs) {
-      const start = matchProblemStart(p.plain);
+      const start = matchProblemStart(p.plain, allowCircledAsProblem);
       const hasContent = p.plain || p.figures.length || p.equations.length;
       if (!hasContent) continue;
+      if (!start && isAnswerSectionHeader(p.plain)) {
+        if (current) {
+          groups.push(current);
+          current = null;
+        }
+        inAnswerSection = true;
+        continue;
+      }
       if (start) {
         if (current) groups.push(current);
         current = {
           id: `cand-${groups.length + 1}`,
           sourceNo: start.sourceNo,
           marker: start.marker,
+          isSolution: inAnswerSection || isSolutionItemStart(p.plain),
           paragraphs: [p],
           equations: [...p.equations],
           figures: [...p.figures],
-          unextracted: [...p.unextracted]
+          unextracted: [...p.unextracted],
+          solutionParagraphs: [],
+          solutionEquations: [],
+          solutionFigures: []
         };
       } else {
         if (!current) {
@@ -1001,10 +1190,14 @@
             id: `cand-${groups.length + 1}`,
             sourceNo: null,
             marker: '머리말/번호 없음',
+            isSolution: inAnswerSection,
             paragraphs: [],
             equations: [],
             figures: [],
-            unextracted: []
+            unextracted: [],
+            solutionParagraphs: [],
+            solutionEquations: [],
+            solutionFigures: []
           };
         }
         current.paragraphs.push(p);
@@ -1015,33 +1208,55 @@
     }
     if (current) groups.push(current);
 
-    // Filter out empty leading preamble only if there are numbered problems and preamble has no figs/eqs
+    // 번호 있는 문항이 이미 존재할 때 앞쪽 시험지 제목/로고 머리말(수식이 없는 순수 헤더)은 제외해 1번 중복 오경보를 막는다.
     const numbered = groups.filter((g) => g.sourceNo !== null);
-    const useGroups = numbered.length ? groups.filter((g) => g.sourceNo !== null || g.figures.length || g.equations.length) : groups;
+    const rawGroups = numbered.length
+      ? groups.filter((g) => g.sourceNo !== null || g.equations.length > 0)
+      : groups;
+
+    // 뒤쪽 [정답]/[해설] 블록을 앞쪽 동일 번호 원문항에 연결해 중복 문항 오분리를 방지한다.
+    const useGroups = [];
+    const firstProblemByNo = new Map();
+    for (const g of rawGroups) {
+      const hasSecondLineSolTag = !g.isSolution && g.sourceNo !== null && firstProblemByNo.has(g.sourceNo) &&
+        g.paragraphs.slice(0, 2).some((pp) => /^\s*(?:\[정답\]|\(정답\)|〈정답〉|<정답>|【정답】|\[해설\]|\(해설\))/.test(String(pp.plain || '')));
+      if ((g.isSolution || hasSecondLineSolTag) && g.sourceNo !== null && firstProblemByNo.has(g.sourceNo)) {
+        const target = firstProblemByNo.get(g.sourceNo);
+        target.solutionParagraphs.push(...g.paragraphs);
+        target.solutionEquations.push(...g.equations);
+        target.solutionFigures.push(...g.figures);
+        if (g.unextracted.length) target.unextracted.push(...g.unextracted);
+      } else {
+        useGroups.push(g);
+        if (g.sourceNo !== null && !firstProblemByNo.has(g.sourceNo)) {
+          firstProblemByNo.set(g.sourceNo, g);
+        }
+      }
+    }
 
     const problems = useGroups.map((g, idx) => {
-      const sourceNo = g.sourceNo !== null ? g.sourceNo : idx + 1;
+      const isDetected = g.sourceNo !== null;
+      const sourceNo = isDetected ? g.sourceNo : idx + 1;
+      const tokenState = { seq: 0, boxSeq: 0, map: {} };
       const lines = g.paragraphs.map((p) => {
-        const lineParts = p.parts.map((part) => {
-          if (part.type === 'text') return { type: 'text', text: part.text };
-          if (part.type === 'eq') {
-            return {
-              type: 'eq',
-              id: part.eq.id,
-              script: part.eq.script,
-              mathml: part.eq.mathml,
-              plain: part.eq.plain,
-              warnings: part.eq.warnings,
-              locked: part.eq.locked
-            };
-          }
-          if (part.type === 'unextracted') return { type: 'unextracted', label: part.label };
-          return null;
-        }).filter(Boolean);
-        return { parts: lineParts, plain: p.plain };
+        const lineParts = p.parts.map((part) => mapPartForLine(part, tokenState)).filter(Boolean);
+        const templateLine = lineParts.map((lp) => {
+          if (lp.type === 'text') return lp.text;
+          if (lp.type === 'eq' || lp.type === 'box') return lp.token || lp.plain;
+          if (lp.type === 'unextracted') return `[${lp.label}]`;
+          return '';
+        }).join('');
+        return { parts: lineParts, plain: p.plain, templateLine };
       }).filter((l) => l.parts.length);
 
+      const solutionLines = (g.solutionParagraphs || []).map((p) => {
+        const lineParts = p.parts.map((part) => mapPartForLine(part, null)).filter(Boolean);
+        return { parts: lineParts, plain: p.plain };
+      }).filter((l) => l.parts.length);
+      const solutionPlainText = solutionLines.map((l) => l.plain).filter(Boolean).join('\n');
+
       const plainText = lines.map((l) => l.plain).filter(Boolean).join('\n');
+      const editTemplate = lines.map((l) => l.templateLine).filter(Boolean).join('\n');
       const conds = extractConditions(plainText);
       const analyzedFigs = g.figures.map((f) => ({
         ...f,
@@ -1053,11 +1268,16 @@
       return {
         id: `prob-${idx + 1}`,
         sourceNo,
-        detectedSourceNo: g.sourceNo !== null,
+        detectedSourceNo: isDetected,
         marker: g.marker,
-        topic: inferTopic(plainText),
+        topic: isDetected ? inferTopic(plainText) : '문서 머리말',
         lines,
         plainText,
+        editTemplate,
+        tokenMap: tokenState.map,
+        solutionLines,
+        solutionPlainText,
+        solutionEquations: g.solutionEquations || [],
         conds,
         equations: g.equations,
         figures: analyzedFigs,
@@ -1276,6 +1496,7 @@
       const figOnProblem = (p.figures || []).slice(0, 1);
       for (let i = 0; i < chunks.length; i++) {
         const isCont = chunks.length > 1;
+        const isLastChunk = i === chunks.length - 1;
         scenes.push({
           screenNo: scenes.length + 1,
           sourceNo: p.sourceNo,
@@ -1284,6 +1505,7 @@
           kind: 'problem',
           label: isCont ? (i === 0 ? `문제 (1/${chunks.length})` : `이어보기 (${i + 1}/${chunks.length})`) : '문제',
           lines: chunks[i],
+          solutionLines: (isLastChunk && opts.includeSolutions !== false && Array.isArray(p.solutionLines)) ? p.solutionLines : [],
           plainText: chunks[i].map((l) => l.plain).join(' '),
           conds: p.conds || [],
           figures: i === 0 ? figOnProblem : []
@@ -1498,6 +1720,7 @@
     eqScriptToMathML,
     parseHwpxBytes,
     detectProblems,
+    rebuildLinesFromTemplate,
     checkNumberSequence,
     analyzeFigures,
     unifyHwpxStyles,
